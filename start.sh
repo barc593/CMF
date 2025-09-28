@@ -28,20 +28,25 @@ echo "☁️ Configurando Cloudflare Tunnel PRIMERO..."
 echo "================================================"
 
 if [ ! -z "$CLOUDFLARE_TOKEN" ]; then
-    echo "🔧 Instalando cloudflared..."
-    # Instalar cloudflared
-    wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
-    dpkg -i cloudflared-linux-amd64.deb
-    rm cloudflared-linux-amd64.deb
+    echo "🔧 Instalando cloudflared desde repositorio oficial..."
 
-    # Ejecutar tunnel en background con el comando correcto
-    echo "🚀 Iniciando túnel de Cloudflare..."
-    # Usar tunnel rápido sin autenticación (para desarrollo)
-    nohup cloudflared tunnel --url localhost:8188 > /workspace/cloudflare.log 2>&1 &
-    echo "✅ Cloudflare tunnel iniciado"
-    echo "   Tunnel conectando a localhost:8188"
-    echo "   Logs en: /workspace/cloudflare.log"
-    echo "   URL pública se mostrará en los logs"
+    # Add cloudflare gpg key
+    mkdir -p --mode=0755 /usr/share/keyrings
+    curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+
+    # Add this repo to apt repositories
+    echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' | tee /etc/apt/sources.list.d/cloudflared.list
+
+    # install cloudflared
+    apt-get update && apt-get install -y cloudflared
+
+    echo "🚀 Configurando túnel de Cloudflare con token..."
+    # Instalar y configurar el servicio con el token
+    cloudflared service install $CLOUDFLARE_TOKEN
+
+    echo "✅ Cloudflare tunnel configurado e iniciado"
+    echo "   Token: ${CLOUDFLARE_TOKEN:0:20}..."
+    echo "   El túnel se ejecutará automáticamente como servicio"
 
     # Pequeña pausa para que el tunnel se establezca
     sleep 5
