@@ -11,7 +11,7 @@
 set -e
 
 echo "================================================"
-echo "🚀 Flux Kontext Setup Script v1.1 (Secure)"
+echo "🚀 Flux Kontext Setup Script v1.2 (Cloudflare First)"
 echo "================================================"
 
 # Validar variables de entorno requeridas
@@ -23,7 +23,34 @@ if [ -z "$API_TOKEN" ]; then
     echo "   IMPORTANTE: Configura API_TOKEN en las variables de entorno de Vast.ai"
 fi
 
-# Ejecutar provisioning default de ComfyUI primero
+echo "================================================"
+echo "☁️ Configurando Cloudflare Tunnel PRIMERO..."
+echo "================================================"
+
+if [ ! -z "$CLOUDFLARE_TOKEN" ]; then
+    echo "🔧 Instalando cloudflared..."
+    # Instalar cloudflared
+    wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+    dpkg -i cloudflared-linux-amd64.deb
+    rm cloudflared-linux-amd64.deb
+
+    # Ejecutar tunnel en background con el comando correcto
+    echo "🚀 Iniciando túnel de Cloudflare..."
+    # Usar tunnel rápido sin autenticación (para desarrollo)
+    nohup cloudflared tunnel --url localhost:8188 > /workspace/cloudflare.log 2>&1 &
+    echo "✅ Cloudflare tunnel iniciado"
+    echo "   Tunnel conectando a localhost:8188"
+    echo "   Logs en: /workspace/cloudflare.log"
+    echo "   URL pública se mostrará en los logs"
+
+    # Pequeña pausa para que el tunnel se establezca
+    sleep 5
+else
+    echo "⚠️  CLOUDFLARE_TOKEN no está configurado"
+    echo "   Para habilitar Cloudflare, configura CLOUDFLARE_TOKEN en Vast.ai"
+fi
+
+# Ejecutar provisioning default de ComfyUI después
 echo "📦 Ejecutando provisioning base..."
 if [ -f /workspace/.provisioning_script ]; then
     bash /workspace/.provisioning_script
@@ -243,26 +270,6 @@ if __name__ == '__main__':
     app.run(host='0.0.0.0', port=8189, threaded=True)
 EOF
 
-echo "================================================"
-echo "☁️ Configurando Cloudflare Tunnel..."
-echo "================================================"
-
-if [ ! -z "$CLOUDFLARE_TOKEN" ]; then
-    echo "🔧 Instalando cloudflared..."
-    # Instalar cloudflared
-    wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
-    dpkg -i cloudflared-linux-amd64.deb
-    rm cloudflared-linux-amd64.deb
-    
-    # Configurar y ejecutar tunnel
-    cloudflared service install $CLOUDFLARE_TOKEN || true
-    systemctl start cloudflared || true
-    echo "✅ Cloudflare tunnel configurado"
-    echo "   Token: ${CLOUDFLARE_TOKEN:0:20}..."
-else
-    echo "⚠️  CLOUDFLARE_TOKEN no está configurado"
-    echo "   Para habilitar Cloudflare, configura CLOUDFLARE_TOKEN en Vast.ai"
-fi
 
 echo "================================================"
 echo "📝 Creando workflow de Flux Kontext..."
